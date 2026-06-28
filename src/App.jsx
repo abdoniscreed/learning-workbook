@@ -1054,8 +1054,10 @@ function QuizScreen({ year, subjectId, onBack, onFinish }) {
 
 // ─── SUBJECT SELECT ───────────────────────────────────────────────────────────
 
-function SubjectScreen({ year, scores, onSelect, onBack }) {
-  const total = Object.values(scores[year]||{}).reduce((a,b)=>a+b,0);
+function SubjectScreen({ year, scores, gameStars, onSelect, onGames, onBack }) {
+  const quizTotal = Object.values(scores[year]||{}).reduce((a,b)=>a+b,0);
+  const gameTotal = Object.values(gameStars[year]||{}).reduce((a,b)=>a+b,0);
+  const total = quizTotal + gameTotal;
   return (
     <div style={{ minHeight:"100vh", background:"linear-gradient(135deg,#f0edff 0%,#e8f5ff 100%)", padding:"24px 16px", fontFamily:"'Segoe UI', system-ui, sans-serif" }}>
       <style>{CSS}</style>
@@ -1068,6 +1070,26 @@ function SubjectScreen({ year, scores, onSelect, onBack }) {
           <h2 style={{ fontSize:"1.8rem", fontWeight:900, color:"#2d1b69", margin:"4px 0 0" }}>Year {year} Workbook</h2>
           <p style={{ color:"#888", marginTop:"4px" }}>Total stars: <strong style={{ color:"#FFA726" }}>{total} ⭐</strong></p>
         </div>
+        {/* Games Hub Button */}
+        <button onClick={onGames} style={{
+          width:"100%", background:"linear-gradient(135deg,#1a1a2e,#16213e)",
+          border:"2px solid #6C63FF44", borderRadius:"18px", padding:"16px 20px",
+          cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between",
+          marginBottom:"20px", boxShadow:"0 4px 20px rgba(108,99,255,0.15)",
+          transition:"transform 0.15s, box-shadow 0.15s",
+        }}
+        onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.02)";e.currentTarget.style.boxShadow="0 8px 28px rgba(108,99,255,0.25)";e.currentTarget.style.borderColor="#6C63FF";}}
+        onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="0 4px 20px rgba(108,99,255,0.15)";e.currentTarget.style.borderColor="#6C63FF44";}}>
+          <div style={{ display:"flex", alignItems:"center", gap:"12px" }}>
+            <span style={{ fontSize:"2rem" }}>🎮</span>
+            <div style={{ textAlign:"left" }}>
+              <div style={{ fontWeight:900, color:"#fff", fontSize:"1rem" }}>Game Hub</div>
+              <div style={{ color:"#9090cc", fontSize:"0.78rem" }}>9 interactive games · {gameTotal} ⭐ earned</div>
+            </div>
+          </div>
+          <span style={{ color:"#6C63FF", fontSize:"1.2rem", fontWeight:900 }}>→</span>
+        </button>
+        <p style={{ color:"#aaa", fontSize:"0.82rem", marginBottom:"12px", textAlign:"center" }}>📚 Or pick a subject to quiz:</p>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))", gap:"14px" }}>
           {SUBJECTS.map(s => {
             const earned = scores[year]?.[s.id] || 0;
@@ -1086,7 +1108,7 @@ function SubjectScreen({ year, scores, onSelect, onBack }) {
                 <span style={{ fontWeight:800, color:s.color, fontSize:"0.85rem", textAlign:"center" }}>{s.label}</span>
                 {attempted && (
                   <div style={{ fontSize:"0.75rem", color:"#888" }}>
-                    Last: {earned}/5 ⭐
+                    Total: {earned} ⭐
                   </div>
                 )}
                 {!attempted && <div style={{ fontSize:"0.75rem", color:"#ccc" }}>Not started</div>}
@@ -1142,18 +1164,1026 @@ function HomeScreen({ onSelect }) {
 
 // ─── APP ──────────────────────────────────────────────────────────────────────
 
+
+// ─── GAMES DATA ───────────────────────────────────────────────────────────────
+
+const GAME_DATA = {
+  // MATHS: Number Blitz — timed arithmetic
+  maths_y1: [
+    { q:"2 + 3", a:"5" }, { q:"4 + 1", a:"5" }, { q:"6 - 2", a:"4" }, { q:"3 + 3", a:"6" },
+    { q:"7 - 3", a:"4" }, { q:"5 + 2", a:"7" }, { q:"8 - 4", a:"4" }, { q:"4 + 4", a:"8" },
+    { q:"9 - 3", a:"6" }, { q:"5 + 5", a:"10" }, { q:"10 - 4", a:"6" }, { q:"3 + 6", a:"9" },
+    { q:"8 - 5", a:"3" }, { q:"2 + 7", a:"9" }, { q:"6 + 3", a:"9" }, { q:"10 - 6", a:"4" },
+    { q:"1 + 8", a:"9" }, { q:"7 - 5", a:"2" }, { q:"4 + 6", a:"10" }, { q:"9 - 7", a:"2" },
+  ],
+  maths_y4: [
+    { q:"7 × 8", a:"56" }, { q:"9 × 6", a:"54" }, { q:"48 ÷ 6", a:"8" }, { q:"8 × 8", a:"64" },
+    { q:"63 ÷ 7", a:"9" }, { q:"6 × 7", a:"42" }, { q:"72 ÷ 9", a:"8" }, { q:"9 × 9", a:"81" },
+    { q:"56 ÷ 8", a:"7" }, { q:"7 × 7", a:"49" }, { q:"36 ÷ 4", a:"9" }, { q:"8 × 6", a:"48" },
+    { q:"45 ÷ 5", a:"9" }, { q:"12 × 4", a:"48" }, { q:"84 ÷ 7", a:"12" }, { q:"6 × 9", a:"54" },
+    { q:"96 ÷ 8", a:"12" }, { q:"11 × 7", a:"77" }, { q:"132 ÷ 11", a:"12" }, { q:"13 × 4", a:"52" },
+  ],
+
+  // ENGLISH: Sentence Scramble — arrange words into correct order
+  english_y1: [
+    { words:["the","cat","is","big"], sentence:"the cat is big" },
+    { words:["I","like","dogs"], sentence:"I like dogs" },
+    { words:["she","runs","fast"], sentence:"she runs fast" },
+    { words:["the","sun","is","hot"], sentence:"the sun is hot" },
+    { words:["he","can","jump"], sentence:"he can jump" },
+    { words:["we","eat","lunch"], sentence:"we eat lunch" },
+    { words:["the","dog","is","happy"], sentence:"the dog is happy" },
+    { words:["birds","can","fly"], sentence:"birds can fly" },
+    { words:["fish","live","in","water"], sentence:"fish live in water" },
+    { words:["I","love","school"], sentence:"I love school" },
+  ],
+  english_y4: [
+    { words:["The","fluffy","cat","sat","on","the","warm","mat"], sentence:"The fluffy cat sat on the warm mat" },
+    { words:["She","quickly","ran","to","the","library"], sentence:"She quickly ran to the library" },
+    { words:["The","ancient","temple","stood","in","the","jungle"], sentence:"The ancient temple stood in the jungle" },
+    { words:["He","nervously","opened","the","mysterious","letter"], sentence:"He nervously opened the mysterious letter" },
+    { words:["The","enormous","elephant","splashed","in","the","muddy","river"], sentence:"The enormous elephant splashed in the muddy river" },
+    { words:["Suddenly","the","lights","went","out"], sentence:"Suddenly the lights went out" },
+    { words:["The","brave","knight","crossed","the","dark","forest"], sentence:"The brave knight crossed the dark forest" },
+    { words:["She","reluctantly","agreed","to","help"], sentence:"She reluctantly agreed to help" },
+  ],
+
+  // SCIENCE: Sort It! — categorise items
+  science_y1: {
+    categories: ["Living 🌿", "Non-Living 🪨"],
+    rounds: [
+      { items:[{t:"Dog 🐶",c:0},{t:"Rock 🪨",c:1},{t:"Tree 🌳",c:0},{t:"Car 🚗",c:1},{t:"Fish 🐟",c:0},{t:"Book 📚",c:1}] },
+      { items:[{t:"Flower 🌸",c:0},{t:"Chair 🪑",c:1},{t:"Bird 🐦",c:0},{t:"Pen ✏️",c:1},{t:"Frog 🐸",c:0},{t:"Phone 📱",c:1}] },
+      { items:[{t:"Cat 🐱",c:0},{t:"Brick 🧱",c:1},{t:"Grass 🌱",c:0},{t:"Cup ☕",c:1},{t:"Bee 🐝",c:0},{t:"Cloud ☁️",c:1}] },
+    ],
+  },
+  science_y4: {
+    categories: ["Solid 🧊", "Liquid 💧", "Gas 💨"],
+    rounds: [
+      { items:[{t:"Ice 🧊",c:0},{t:"Water 💧",c:1},{t:"Steam 💨",c:2},{t:"Rock 🪨",c:0},{t:"Juice 🧃",c:1},{t:"Oxygen 💨",c:2}] },
+      { items:[{t:"Wood 🪵",c:0},{t:"Milk 🥛",c:1},{t:"Air 💨",c:2},{t:"Iron 🔩",c:0},{t:"Oil 🫙",c:1},{t:"Smoke 💨",c:2}] },
+      { items:[{t:"Glass 🪟",c:0},{t:"Honey 🍯",c:1},{t:"Carbon Dioxide",c:2},{t:"Sand 🏖️",c:0},{t:"Blood 🩸",c:1},{t:"Helium 🎈",c:2}] },
+    ],
+  },
+
+  // HISTORY: Timeline — arrange events in order
+  history_y1: [
+    {
+      events:[
+        { label:"You were born 👶", year:0 },
+        { label:"You started school 🏫", year:5 },
+        { label:"First Fleet arrived ⛵", year:1788 },
+        { label:"Australia Day 🇦🇺", year:1788 },
+      ]
+    },
+    {
+      events:[
+        { label:"Aboriginal people arrive 🌏", year:-65000 },
+        { label:"First Fleet lands ⛵", year:1788 },
+        { label:"Gold Rush ⛏️", year:1851 },
+        { label:"Australia Federation 🎉", year:1901 },
+      ]
+    },
+  ],
+  history_y4: [
+    {
+      events:[
+        { label:"First Fleet arrives 1788 ⛵", year:1788 },
+        { label:"Gold Rush in Victoria 1851 ⛏️", year:1851 },
+        { label:"Australian Federation 1901 🎉", year:1901 },
+        { label:"ANZACs at Gallipoli 1915 🌺", year:1915 },
+        { label:"Women's right to vote 1902 🗳️", year:1902 },
+      ]
+    },
+    {
+      events:[
+        { label:"Eureka Stockade 1854 🚩", year:1854 },
+        { label:"Federation 1901 🇦🇺", year:1901 },
+        { label:"WWI ends 1918 🌺", year:1918 },
+        { label:"Sydney Harbour Bridge 1932 🌉", year:1932 },
+        { label:"1967 Referendum 🗳️", year:1967 },
+      ]
+    },
+  ],
+
+  // GEOGRAPHY: Where Is It?
+  geography_y1: [
+    { q:"Which ocean is EAST of Australia?", opts:["Indian Ocean","Pacific Ocean","Atlantic Ocean","Arctic Ocean"], a:"Pacific Ocean" },
+    { q:"What is the capital of Australia?", opts:["Sydney","Melbourne","Brisbane","Canberra"], a:"Canberra" },
+    { q:"Which continent do we live on?", opts:["Asia","Europe","Africa","Australia"], a:"Australia" },
+    { q:"Which ocean is WEST of Australia?", opts:["Pacific Ocean","Indian Ocean","Atlantic Ocean","Southern Ocean"], a:"Indian Ocean" },
+    { q:"What country is south-east of Australia?", opts:["Indonesia","Japan","New Zealand","India"], a:"New Zealand" },
+    { q:"Which is Australia's largest state?", opts:["NSW","QLD","SA","Western Australia"], a:"Western Australia" },
+    { q:"What is the capital of NSW?", opts:["Canberra","Melbourne","Sydney","Brisbane"], a:"Sydney" },
+    { q:"Where is Uluru located?", opts:["NSW","QLD","Northern Territory","WA"], a:"Northern Territory" },
+  ],
+  geography_y4: [
+    { q:"What is the longest river in Australia?", opts:["The Nile","Murray River","Amazon","Darling River"], a:"Murray River" },
+    { q:"What is the EQUATOR?", opts:["0° longitude","0° latitude dividing North/South hemispheres","The Prime Meridian","Tropic of Cancer"], a:"0° latitude dividing North/South hemispheres" },
+    { q:"Which continent is covered entirely in ice?", opts:["Australia","Europe","Antarctica","Africa"], a:"Antarctica" },
+    { q:"What is the Prime Meridian?", opts:["0° latitude","0° longitude through Greenwich","The equator","Tropic of Capricorn"], a:"0° longitude through Greenwich" },
+    { q:"Where is the Great Barrier Reef?", opts:["Western Australia","New South Wales","Queensland coast","Victoria"], a:"Queensland coast" },
+    { q:"What is the capital of Victoria?", opts:["Sydney","Adelaide","Melbourne","Brisbane"], a:"Melbourne" },
+    { q:"Which ocean lies SOUTH of Australia?", opts:["Indian Ocean","Pacific Ocean","Atlantic Ocean","Southern Ocean"], a:"Southern Ocean" },
+    { q:"What is LATITUDE?", opts:["Distance east-west","Distance north-south from equator","Height of mountain","Ocean depth"], a:"Distance north-south from equator" },
+  ],
+
+  // RELIGION: True or False lightning
+  religion_y1: [
+    { s:"Allah created the whole world.", a:true },
+    { s:"Muslims believe in two gods.", a:false },
+    { s:"The Quran is the holy book of Islam.", a:true },
+    { s:"Prophet Muhammad ﷺ is the last Prophet.", a:true },
+    { s:"Muslims pray 3 times a day.", a:false },
+    { s:"Bismillah means 'In the name of Allah'.", a:true },
+    { s:"Imam Ali ع is the first Imam.", a:true },
+    { s:"Imam Husayn ع was martyred at Karbala.", a:true },
+    { s:"Alhamdulillah means 'Hello Allah'.", a:false },
+    { s:"Shia Muslims follow 12 Imams.", a:true },
+    { s:"The Quran was revealed in Turkish.", a:false },
+    { s:"Sayyida Fatimah ع is the daughter of Prophet Muhammad ﷺ.", a:true },
+    { s:"Ashura is on the 10th of Muharram.", a:true },
+    { s:"Muslims face Madinah when they pray.", a:false },
+    { s:"Wudu is washing before prayer.", a:true },
+  ],
+  religion_y4: [
+    { s:"There are 5 roots of religion (Usool ud-Deen) in Shia Islam.", a:true },
+    { s:"Tawheed means the Oneness of Allah.", a:true },
+    { s:"Imam Jafar al-Sadiq ع is the 5th Imam.", a:false },
+    { s:"The 12th Imam is currently in occultation.", a:true },
+    { s:"Khums means giving 10% of savings.", a:false },
+    { s:"Ghadir Khumm is where the Prophet ﷺ declared Imam Ali ع as successor.", a:true },
+    { s:"Arbaeen is 40 days after Ashura.", a:true },
+    { s:"Sayyida Zaynab ع is the sister of Imam Husayn ع.", a:true },
+    { s:"The 14 Masoomeen include Prophet Muhammad ﷺ, Sayyida Fatimah ع and the 12 Imams.", a:true },
+    { s:"'Adl means Divine Injustice.", a:false },
+    { s:"Imam Husayn ع said 'Never will we accept humiliation'.", a:true },
+    { s:"Eid al-Ghadir is on 18th Dhul Hijjah.", a:true },
+    { s:"The Quran has 100 Surahs.", a:false },
+    { s:"Nubuwwah means belief in Prophethood.", a:true },
+    { s:"Imam al-Mahdi (عج) will return to fill the world with justice.", a:true },
+  ],
+
+  // SPELLING BEE
+  spelling_y1: [
+    "cat","dog","sun","hat","run","big","fun","red","map","hot",
+    "pig","cup","bus","jam","bed","sit","top","wet","hop","mud",
+    "bee","cow","day","sky","fox","box","mix","zip","pop","lip",
+  ],
+  spelling_y4: [
+    "separate","necessary","because","receive","definitely","beautiful",
+    "environment","parliament","occurred","ancient","population","geography",
+    "photosynthesis","independent","collaboration","acceleration","mediterranean",
+    "hypothesis","enormous","reluctant","abundant","metamorphosis","evaporation",
+    "civilisation","approximately","mathematics","percentage","independence","accommodate","mischievous",
+  ],
+
+  // RATIONAL THINKING: Odd One Out + Pattern
+  thinking_y1: [
+    { type:"oddone", q:"Which does NOT belong?", items:["🍎","🍊","🍋","🚗"], odd:"🚗", exp:"🚗 A car is not a fruit!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["🐶","🐱","🐟","✈️"], odd:"✈️", exp:"✈️ An aeroplane is not an animal!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Red 🔴","Blue 🔵","Green 🟢","Jump 🏃"], odd:"Jump 🏃", exp:"Jump is an action, not a colour!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["1","2","3","A"], odd:"A", exp:"A is a letter, not a number!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["🌧️ Rain","❄️ Snow","☀️ Sun","📚 Book"], odd:"📚 Book", exp:"A book is not a type of weather!" },
+    { type:"pattern", q:"What comes next?", seq:["🔴","🔵","🔴","🔵","🔴"], next:"🔵", opts:["🔴","🔵","🟡","🟢"], exp:"The pattern is red, blue, red, blue... next is BLUE!" },
+    { type:"pattern", q:"What comes next?", seq:["1","2","3","4","5"], next:"6", opts:["5","6","7","8"], exp:"Count up by 1 each time! Next is 6!" },
+    { type:"pattern", q:"What comes next?", seq:["2","4","6","8"], next:"10", opts:["9","10","11","12"], exp:"Count by 2s! Next is 10!" },
+    { type:"pattern", q:"What comes next?", seq:["⭐","🌙","⭐","🌙","⭐"], next:"🌙", opts:["⭐","🌙","☀️","🌟"], exp:"Star, moon, star, moon... next is MOON!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Square","Circle","Triangle","Running"], odd:"Running", exp:"Running is an action — the others are shapes!" },
+  ],
+  thinking_y4: [
+    { type:"oddone", q:"Which does NOT belong?", items:["Metaphor","Simile","Alliteration","Photosynthesis"], odd:"Photosynthesis", exp:"Photosynthesis is science — the others are all literary devices!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Mercury","Venus","Earth","Moon"], odd:"Moon", exp:"The Moon is a natural satellite, not a planet!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Prime","Even","Odd","Multiply"], odd:"Multiply", exp:"Multiply is an operation — prime, even, and odd describe types of numbers!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Evaporation","Condensation","Precipitation","Federation"], odd:"Federation", exp:"Federation is history — the others are stages of the water cycle!" },
+    { type:"pattern", q:"What comes next?", seq:["3","6","9","12"], next:"15", opts:["13","14","15","16"], exp:"Count by 3s! 3, 6, 9, 12, 15!" },
+    { type:"pattern", q:"What comes next?", seq:["1","4","9","16"], next:"25", opts:["20","24","25","36"], exp:"These are perfect squares! 1², 2², 3², 4², 5² = 25!" },
+    { type:"pattern", q:"What comes next?", seq:["2","4","8","16"], next:"32", opts:["24","28","32","64"], exp:"Each number DOUBLES! 2×2=4, 4×2=8, 8×2=16, 16×2=32!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Tawheed","Adl","Nubuwwah","Zakat"], odd:"Zakat", exp:"Zakat is a branch (Furoo) — the others are roots (Usool) of religion!" },
+    { type:"oddone", q:"Which does NOT belong?", items:["Noun","Verb","Adjective","Evaporation"], odd:"Evaporation", exp:"Evaporation is science — the others are all parts of speech!" },
+    { type:"pattern", q:"What comes next?", seq:["100","90","80","70"], next:"60", opts:["50","55","60","65"], exp:"Count DOWN by 10! 100, 90, 80, 70, 60!" },
+  ],
+};
+
+// ─── GAME COMPONENTS ──────────────────────────────────────────────────────────
+
+// MATHS BLITZ
+function MathsBlitzGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.maths_y1 : GAME_DATA.maths_y4;
+  const [questions] = useState(() => [...data].sort(() => Math.random() - 0.5).slice(0, 10));
+  const [idx, setIdx] = useState(0);
+  const [input, setInput] = useState("");
+  const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(30);
+  const [phase, setPhase] = useState("play"); // play | done
+  const [feedback, setFeedback] = useState(null);
+  const inputRef = useRef();
+
+  useEffect(() => {
+    if (phase !== "play") return;
+    const t = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) { setPhase("done"); return 0; }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+
+  useEffect(() => { inputRef.current?.focus(); }, [idx]);
+
+  const submit = () => {
+    const correct = input.trim() === questions[idx].a;
+    setFeedback(correct);
+    if (correct) setScore(s => s + 1);
+    setTimeout(() => {
+      setFeedback(null);
+      setInput("");
+      if (idx + 1 >= questions.length) setPhase("done");
+      else setIdx(i => i + 1);
+    }, 600);
+  };
+
+  if (phase === "done") return (
+    <GameResult score={score} total={questions.length} color={color} onComplete={onComplete}
+      message={score >= 8 ? "Maths genius! 🏆" : score >= 5 ? "Great work! 🌟" : "Keep practising! 💪"} />
+  );
+
+  const timerColor = timeLeft <= 10 ? "#FF6B6B" : color;
+  return (
+    <div style={{ textAlign:"center" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"16px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1.1rem" }}>⭐ {score}</span>
+        <span style={{ fontWeight:800, color:timerColor, fontSize:"1.1rem" }}>⏱️ {timeLeft}s</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>{idx + 1}/{questions.length}</span>
+      </div>
+      <div style={{ background:feedback===true?"#e8fdf0":feedback===false?"#ffeaea":"#f8f7ff", borderRadius:"20px", padding:"28px 20px", marginBottom:"16px", fontSize:"2.2rem", fontWeight:900, color:"#2d1b69", transition:"background 0.3s" }}>
+        {questions[idx].q} = ?
+      </div>
+      <input ref={inputRef} value={input} onChange={e => setInput(e.target.value)}
+        onKeyDown={e => e.key === "Enter" && input.trim() && submit()}
+        placeholder="Type your answer..."
+        style={{ width:"100%", border:`2.5px solid ${color}`, borderRadius:"12px", padding:"14px", fontSize:"1.3rem", fontWeight:800, textAlign:"center", outline:"none", marginBottom:"12px" }}
+        autoComplete="off" inputMode="numeric" />
+      <button onClick={submit} disabled={!input.trim()} style={{ background:input.trim()?color:"#ccc", color:"#fff", border:"none", borderRadius:"12px", padding:"12px 32px", fontWeight:800, fontSize:"1rem", cursor:input.trim()?"pointer":"default", width:"100%" }}>
+        Submit ✅
+      </button>
+    </div>
+  );
+}
+
+// SENTENCE SCRAMBLE
+function SentenceScrambleGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.english_y1 : GAME_DATA.english_y4;
+  const [rounds] = useState(() => [...data].sort(() => Math.random() - 0.5).slice(0, 6));
+  const [idx, setIdx] = useState(0);
+  const [arranged, setArranged] = useState([]);
+  const [remaining, setRemaining] = useState([]);
+  const [score, setScore] = useState(0);
+  const [checked, setChecked] = useState(false);
+  const [correct, setCorrect] = useState(false);
+
+  useEffect(() => {
+    const r = rounds[idx];
+    setRemaining([...r.words].sort(() => Math.random() - 0.5));
+    setArranged([]);
+    setChecked(false);
+  }, [idx]);
+
+  const addWord = (w, i) => {
+    if (checked) return;
+    setArranged(a => [...a, w]);
+    setRemaining(r => r.filter((_, ri) => ri !== i));
+  };
+
+  const removeWord = (w, i) => {
+    if (checked) return;
+    setRemaining(r => [...r, w]);
+    setArranged(a => a.filter((_, ai) => ai !== i));
+  };
+
+  const check = () => {
+    const attempt = arranged.join(" ").toLowerCase();
+    const isCorrect = attempt === rounds[idx].sentence.toLowerCase();
+    setCorrect(isCorrect);
+    setChecked(true);
+    if (isCorrect) setScore(s => s + 1);
+  };
+
+  const next = () => {
+    if (idx + 1 >= rounds.length) onComplete(score);
+    else setIdx(i => i + 1);
+  };
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"14px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>{idx + 1}/{rounds.length}</span>
+      </div>
+      <p style={{ fontWeight:700, color:"#2d1b69", marginBottom:"12px", fontSize:"0.95rem" }}>🔀 Arrange the words into a correct sentence:</p>
+
+      {/* Arranged area */}
+      <div style={{ minHeight:"52px", background: checked ? (correct?"#e8fdf0":"#ffeaea") : "#f0edff", borderRadius:"14px", padding:"10px 12px", marginBottom:"12px", display:"flex", flexWrap:"wrap", gap:"8px", border:`2px solid ${checked?(correct?"#26C87A":"#FF6B6B"):color}` }}>
+        {arranged.length === 0 && <span style={{ color:"#bbb", fontSize:"0.85rem", alignSelf:"center" }}>Tap words below to add them here...</span>}
+        {arranged.map((w, i) => (
+          <button key={i} onClick={() => removeWord(w, i)} style={{ background:color, color:"#fff", border:"none", borderRadius:"8px", padding:"6px 12px", fontWeight:700, fontSize:"0.9rem", cursor:"pointer" }}>{w}</button>
+        ))}
+      </div>
+
+      {/* Word bank */}
+      <div style={{ display:"flex", flexWrap:"wrap", gap:"8px", marginBottom:"14px" }}>
+        {remaining.map((w, i) => (
+          <button key={i} onClick={() => addWord(w, i)} style={{ background:"#fff", border:`2px solid ${color}`, borderRadius:"8px", padding:"6px 12px", fontWeight:700, fontSize:"0.9rem", color, cursor:"pointer" }}>{w}</button>
+        ))}
+      </div>
+
+      {!checked ? (
+        <button onClick={check} disabled={arranged.length === 0} style={{ background:arranged.length>0?color:"#ccc", color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:arranged.length>0?"pointer":"default" }}>Check ✅</button>
+      ) : (
+        <div>
+          <div style={{ background:correct?"#e8fdf0":"#fff8e8", border:`2px solid ${correct?"#26C87A":"#FFA726"}`, borderRadius:"12px", padding:"12px", marginBottom:"10px", fontSize:"0.9rem" }}>
+            {correct ? "🎉 Perfect!" : `💡 Correct: "${rounds[idx].sentence}"`}
+          </div>
+          <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>
+            {idx + 1 >= rounds.length ? "See Results 🏆" : "Next →"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// SCIENCE SORT IT
+function ScienceSortGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.science_y1 : GAME_DATA.science_y4;
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [placed, setPlaced] = useState({});
+  const [checked, setChecked] = useState(false);
+
+  const round = data.rounds[roundIdx];
+  const cats = data.categories;
+
+  const placeItem = (itemIdx, catIdx) => {
+    if (checked) return;
+    setPlaced(p => ({ ...p, [itemIdx]: catIdx }));
+  };
+
+  const check = () => {
+    let correct = 0;
+    round.items.forEach((item, i) => { if (placed[i] === item.c) correct++; });
+    setScore(s => s + (correct === round.items.length ? 1 : 0));
+    setChecked(true);
+  };
+
+  const next = () => {
+    if (roundIdx + 1 >= data.rounds.length) onComplete(score);
+    else { setRoundIdx(r => r + 1); setPlaced({}); setChecked(false); }
+  };
+
+  const unplaced = round.items.filter((_, i) => placed[i] === undefined);
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"12px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>Round {roundIdx + 1}/{data.rounds.length}</span>
+      </div>
+      <p style={{ fontWeight:700, color:"#2d1b69", marginBottom:"12px", fontSize:"0.95rem" }}>🗂️ Sort each item into the correct category:</p>
+
+      {/* Categories */}
+      <div style={{ display:"grid", gridTemplateColumns:`repeat(${cats.length},1fr)`, gap:"10px", marginBottom:"14px" }}>
+        {cats.map((cat, ci) => (
+          <div key={ci} style={{ background:"#f8f7ff", border:`2px solid ${color}`, borderRadius:"14px", padding:"10px 8px", minHeight:"100px" }}>
+            <div style={{ fontWeight:800, color, fontSize:"0.8rem", textAlign:"center", marginBottom:"8px" }}>{cat}</div>
+            <div style={{ display:"flex", flexDirection:"column", gap:"6px" }}>
+              {round.items.map((item, ii) => placed[ii] === ci && (
+                <div key={ii} onClick={() => !checked && placeItem(ii, undefined)} style={{
+                  background: checked ? (item.c === ci ? "#e8fdf0" : "#ffeaea") : color,
+                  color:"#fff", borderRadius:"8px", padding:"5px 8px", fontSize:"0.8rem", fontWeight:700, cursor:"pointer", textAlign:"center"
+                }}>{item.t}</div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Unplaced items */}
+      <div style={{ display:"flex", flexWrap:"wrap", gap:"8px", marginBottom:"14px", minHeight:"40px" }}>
+        {unplaced.map((item, i) => {
+          const origIdx = round.items.indexOf(item);
+          return (
+            <div key={i} style={{ display:"flex", gap:"4px" }}>
+              {cats.map((cat, ci) => (
+                <button key={ci} onClick={() => placeItem(origIdx, ci)} style={{ background:"#fff", border:`2px solid ${color}`, borderRadius:"8px", padding:"5px 8px", fontSize:"0.75rem", fontWeight:700, color, cursor:"pointer" }}>
+                  {item.t} → {cat.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+
+      {!checked ? (
+        <button onClick={check} disabled={Object.keys(placed).length < round.items.length} style={{ background:Object.keys(placed).length >= round.items.length?color:"#ccc", color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>Check ✅</button>
+      ) : (
+        <div>
+          <div style={{ background:"#f8f7ff", borderRadius:"12px", padding:"10px", marginBottom:"10px", fontSize:"0.85rem", color:"#555" }}>
+            {round.items.filter((_,i) => placed[i] === round.items[i].c).length}/{round.items.length} correct!
+          </div>
+          <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>
+            {roundIdx + 1 >= data.rounds.length ? "See Results 🏆" : "Next Round →"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// HISTORY TIMELINE
+function HistoryTimelineGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.history_y1 : GAME_DATA.history_y4;
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [order, setOrder] = useState([]);
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    const events = [...data[roundIdx].events].sort(() => Math.random() - 0.5);
+    setOrder(events);
+    setChecked(false);
+  }, [roundIdx]);
+
+  const moveUp = (i) => {
+    if (i === 0 || checked) return;
+    const newOrder = [...order];
+    [newOrder[i-1], newOrder[i]] = [newOrder[i], newOrder[i-1]];
+    setOrder(newOrder);
+  };
+
+  const moveDown = (i) => {
+    if (i === order.length - 1 || checked) return;
+    const newOrder = [...order];
+    [newOrder[i], newOrder[i+1]] = [newOrder[i+1], newOrder[i]];
+    setOrder(newOrder);
+  };
+
+  const check = () => {
+    const sorted = [...data[roundIdx].events].sort((a,b) => a.year - b.year);
+    const isCorrect = order.every((e, i) => e.label === sorted[i].label);
+    if (isCorrect) setScore(s => s + 1);
+    setChecked(true);
+  };
+
+  const next = () => {
+    if (roundIdx + 1 >= data.length) onComplete(score);
+    else setRoundIdx(r => r + 1);
+  };
+
+  const correctOrder = [...data[roundIdx].events].sort((a,b) => a.year - b.year);
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"12px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>Round {roundIdx + 1}/{data.length}</span>
+      </div>
+      <p style={{ fontWeight:700, color:"#2d1b69", marginBottom:"14px", fontSize:"0.95rem" }}>📅 Arrange these events from EARLIEST to LATEST using the arrows:</p>
+
+      <div style={{ display:"flex", flexDirection:"column", gap:"8px", marginBottom:"14px" }}>
+        {order.map((event, i) => {
+          const isCorrect = checked && event.label === correctOrder[i].label;
+          const isWrong = checked && event.label !== correctOrder[i].label;
+          return (
+            <div key={i} style={{ display:"flex", alignItems:"center", gap:"8px", background: isCorrect?"#e8fdf0":isWrong?"#ffeaea":"#f8f7ff", borderRadius:"12px", padding:"10px 12px", border:`2px solid ${isCorrect?"#26C87A":isWrong?"#FF6B6B":color+"44"}` }}>
+              <span style={{ fontWeight:800, color:"#bbb", fontSize:"0.9rem", minWidth:"20px" }}>{i + 1}.</span>
+              <span style={{ flex:1, fontWeight:600, color:"#2d1b69", fontSize:"0.9rem" }}>{event.label}</span>
+              {!checked && (
+                <div style={{ display:"flex", flexDirection:"column", gap:"3px" }}>
+                  <button onClick={() => moveUp(i)} style={{ background:color, color:"#fff", border:"none", borderRadius:"6px", padding:"2px 8px", cursor:"pointer", fontSize:"0.75rem" }}>▲</button>
+                  <button onClick={() => moveDown(i)} style={{ background:color, color:"#fff", border:"none", borderRadius:"6px", padding:"2px 8px", cursor:"pointer", fontSize:"0.75rem" }}>▼</button>
+                </div>
+              )}
+              {isCorrect && <span>✅</span>}
+              {isWrong && <span>❌</span>}
+            </div>
+          );
+        })}
+      </div>
+
+      {checked && (
+        <div style={{ background:"#f8f7ff", borderRadius:"12px", padding:"10px", marginBottom:"10px", fontSize:"0.85rem" }}>
+          <strong>Correct order: </strong>{correctOrder.map(e => e.label).join(" → ")}
+        </div>
+      )}
+
+      {!checked ? (
+        <button onClick={check} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>Check Order ✅</button>
+      ) : (
+        <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>
+          {roundIdx + 1 >= data.length ? "See Results 🏆" : "Next Round →"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// GEOGRAPHY QUIZ
+function GeographyQuizGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.geography_y1 : GAME_DATA.geography_y4;
+  const [questions] = useState(() => [...data].sort(() => Math.random() - 0.5));
+  const [idx, setIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selected, setSelected] = useState(null);
+
+  const q = questions[idx];
+  const handle = (opt) => {
+    if (selected) return;
+    setSelected(opt);
+    if (opt === q.a) setScore(s => s + 1);
+  };
+  const next = () => {
+    if (idx + 1 >= questions.length) onComplete(score);
+    else { setIdx(i => i + 1); setSelected(null); }
+  };
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"12px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>{idx + 1}/{questions.length}</span>
+      </div>
+      <div style={{ background:"#f8f7ff", borderRadius:"14px", padding:"20px", textAlign:"center", marginBottom:"14px" }}>
+        <div style={{ fontSize:"2.5rem", marginBottom:"8px" }}>🌏</div>
+        <p style={{ fontWeight:700, color:"#2d1b69", fontSize:"1rem" }}>{q.q}</p>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px", marginBottom:"12px" }}>
+        {q.opts.map((opt, i) => {
+          let bg="#f5f4ff", border=`2px solid #e0dcff`, col="#3d2b8a";
+          if (selected) {
+            if (opt === q.a) { bg="#e8fdf0"; border="2.5px solid #26C87A"; col="#15793d"; }
+            else if (opt === selected) { bg="#ffeaea"; border="2.5px solid #FF6B6B"; col="#b91c1c"; }
+          }
+          return (
+            <button key={i} onClick={() => handle(opt)} style={{ background:bg, border, borderRadius:"12px", padding:"12px 8px", fontWeight:700, fontSize:"0.85rem", color:col, cursor:selected?"default":"pointer" }}>
+              {selected && opt === q.a && "✅ "}{selected && opt === selected && opt !== q.a && "❌ "}{opt}
+            </button>
+          );
+        })}
+      </div>
+      {selected && (
+        <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>
+          {idx + 1 >= questions.length ? "See Results 🏆" : "Next →"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// RELIGION TRUE OR FALSE
+function ReligionTrueOrFalseGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.religion_y1 : GAME_DATA.religion_y4;
+  const [questions] = useState(() => [...data].sort(() => Math.random() - 0.5).slice(0, 10));
+  const [idx, setIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [answered, setAnswered] = useState(null);
+
+  const q = questions[idx];
+  const handle = (answer) => {
+    if (answered !== null) return;
+    const correct = answer === q.a;
+    setAnswered(correct);
+    if (correct) setScore(s => s + 1);
+  };
+  const next = () => {
+    if (idx + 1 >= questions.length) onComplete(score);
+    else { setIdx(i => i + 1); setAnswered(null); }
+  };
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"12px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>{idx + 1}/{questions.length}</span>
+      </div>
+      <div style={{ background: answered === null ? "#f8f7ff" : answered ? "#e8fdf0" : "#ffeaea", borderRadius:"18px", padding:"28px 20px", textAlign:"center", marginBottom:"20px", border:`2px solid ${answered === null ? color+"33" : answered ? "#26C87A" : "#FF6B6B"}`, transition:"all 0.3s" }}>
+        <div style={{ fontSize:"2rem", marginBottom:"10px" }}>🕌</div>
+        <p style={{ fontWeight:700, color:"#2d1b69", fontSize:"1rem", lineHeight:1.5 }}>{q.s}</p>
+        {answered !== null && (
+          <div style={{ marginTop:"10px", fontWeight:800, fontSize:"1.1rem", color:answered?"#26C87A":"#FF6B6B" }}>
+            {answered ? "✅ Correct!" : `❌ The answer is: ${q.a ? "TRUE" : "FALSE"}`}
+          </div>
+        )}
+      </div>
+      {answered === null ? (
+        <div style={{ display:"flex", gap:"12px" }}>
+          <button onClick={() => handle(true)} style={{ flex:1, background:"#e8fdf0", border:"2.5px solid #26C87A", borderRadius:"14px", padding:"16px", fontWeight:900, fontSize:"1.1rem", color:"#15793d", cursor:"pointer" }}>✅ TRUE</button>
+          <button onClick={() => handle(false)} style={{ flex:1, background:"#ffeaea", border:"2.5px solid #FF6B6B", borderRadius:"14px", padding:"16px", fontWeight:900, fontSize:"1.1rem", color:"#b91c1c", cursor:"pointer" }}>❌ FALSE</button>
+        </div>
+      ) : (
+        <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"14px", fontWeight:800, width:"100%", cursor:"pointer", fontSize:"1rem" }}>
+          {idx + 1 >= questions.length ? "See Results 🏆" : "Next →"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// SPELLING BEE
+function SpellingBeeGame({ year, color, onComplete }) {
+  const wordList = year === 1 ? GAME_DATA.spelling_y1 : GAME_DATA.spelling_y4;
+  const [words] = useState(() => [...wordList].sort(() => Math.random() - 0.5).slice(0, 8));
+  const [idx, setIdx] = useState(0);
+  const [phase, setPhase] = useState("show"); // show | type | result
+  const [input, setInput] = useState("");
+  const [score, setScore] = useState(0);
+  const [correct, setCorrect] = useState(null);
+  const inputRef = useRef();
+
+  const startTyping = () => { setPhase("type"); setTimeout(() => inputRef.current?.focus(), 100); };
+
+  const check = () => {
+    const isCorrect = input.trim().toLowerCase() === words[idx].toLowerCase();
+    setCorrect(isCorrect);
+    if (isCorrect) setScore(s => s + 1);
+    setPhase("result");
+  };
+
+  const next = () => {
+    if (idx + 1 >= words.length) onComplete(score);
+    else { setIdx(i => i + 1); setPhase("show"); setInput(""); setCorrect(null); }
+  };
+
+  return (
+    <div style={{ textAlign:"center" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"14px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ fontSize:"1.8rem" }}>🐝</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>{idx + 1}/{words.length}</span>
+      </div>
+
+      <div style={{ background:"#f8f7ff", borderRadius:"18px", padding:"24px 20px", marginBottom:"16px" }}>
+        {phase === "show" && (
+          <>
+            <div style={{ fontSize:"2rem", fontWeight:900, color:"#2d1b69", letterSpacing:"6px", marginBottom:"12px" }}>
+              {words[idx].toUpperCase()}
+            </div>
+            <p style={{ color:"#888", fontSize:"0.85rem" }}>Study this word carefully!</p>
+          </>
+        )}
+        {phase === "type" && (
+          <>
+            <div style={{ fontSize:"1.5rem", marginBottom:"8px" }}>🙈</div>
+            <p style={{ color:"#888", fontSize:"0.9rem", marginBottom:"12px" }}>Word is hidden — spell it from memory!</p>
+            <input ref={inputRef} value={input} onChange={e => setInput(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && input.trim() && check()}
+              placeholder="Type the word..."
+              style={{ width:"100%", border:`2.5px solid ${color}`, borderRadius:"12px", padding:"12px", fontSize:"1.1rem", fontWeight:800, textAlign:"center", outline:"none", letterSpacing:"3px" }}
+              autoComplete="off" autoCorrect="off" spellCheck="false" />
+          </>
+        )}
+        {phase === "result" && (
+          <>
+            <div style={{ fontSize:"2rem", marginBottom:"8px" }}>{correct ? "🎉" : "😅"}</div>
+            <div style={{ fontWeight:900, fontSize:"1.2rem", color:correct?"#26C87A":"#FF6B6B" }}>
+              {correct ? "Perfect!" : `The word is: ${words[idx].toUpperCase()}`}
+            </div>
+            {!correct && <div style={{ color:"#888", fontSize:"0.85rem", marginTop:"6px", letterSpacing:"3px" }}>{words[idx].split("").join(" - ")}</div>}
+          </>
+        )}
+      </div>
+
+      {phase === "show" && <button onClick={startTyping} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"13px 28px", fontWeight:800, cursor:"pointer", width:"100%" }}>I've got it — hide it! 🙈</button>}
+      {phase === "type" && <button onClick={check} disabled={!input.trim()} style={{ background:input.trim()?color:"#ccc", color:"#fff", border:"none", borderRadius:"12px", padding:"13px", fontWeight:800, cursor:input.trim()?"pointer":"default", width:"100%" }}>Check spelling ✅</button>}
+      {phase === "result" && <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"13px", fontWeight:800, cursor:"pointer", width:"100%" }}>
+        {idx + 1 >= words.length ? "See Results 🏆" : "Next Word →"}
+      </button>}
+    </div>
+  );
+}
+
+// RATIONAL THINKING: Odd One Out + Pattern
+function ThinkingGame({ year, color, onComplete }) {
+  const data = year === 1 ? GAME_DATA.thinking_y1 : GAME_DATA.thinking_y4;
+  const [questions] = useState(() => [...data].sort(() => Math.random() - 0.5));
+  const [idx, setIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selected, setSelected] = useState(null);
+
+  const q = questions[idx];
+  const opts = q.type === "oddone" ? q.items : q.opts;
+  const correctAns = q.type === "oddone" ? q.odd : q.next;
+
+  const handle = (opt) => {
+    if (selected) return;
+    setSelected(opt);
+    if (opt === correctAns) setScore(s => s + 1);
+  };
+  const next = () => {
+    if (idx + 1 >= questions.length) onComplete(score);
+    else { setIdx(i => i + 1); setSelected(null); }
+  };
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"12px" }}>
+        <span style={{ fontWeight:800, color, fontSize:"1rem" }}>⭐ {score}</span>
+        <span style={{ color:"#888", fontSize:"0.9rem" }}>{idx + 1}/{questions.length}</span>
+      </div>
+      <div style={{ background:"#f8f7ff", borderRadius:"14px", padding:"18px", marginBottom:"14px", textAlign:"center" }}>
+        <div style={{ fontSize:"1.5rem", marginBottom:"8px" }}>🧠</div>
+        <p style={{ fontWeight:700, color:"#2d1b69", fontSize:"1rem" }}>{q.q}</p>
+        {q.type === "pattern" && (
+          <div style={{ fontSize:"1.4rem", marginTop:"8px", letterSpacing:"4px" }}>{q.seq.join("  ")}  <span style={{ color:color, fontWeight:900 }}>?</span></div>
+        )}
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:`repeat(${opts.length <= 4 ? 2 : 3},1fr)`, gap:"10px", marginBottom:"12px" }}>
+        {opts.map((opt, i) => {
+          let bg="#f5f4ff", border=`2px solid #e0dcff`, col="#3d2b8a";
+          if (selected) {
+            if (opt === correctAns) { bg="#e8fdf0"; border="2.5px solid #26C87A"; col="#15793d"; }
+            else if (opt === selected) { bg="#ffeaea"; border="2.5px solid #FF6B6B"; col="#b91c1c"; }
+          }
+          return (
+            <button key={i} onClick={() => handle(opt)} style={{ background:bg, border, borderRadius:"12px", padding:"12px 8px", fontWeight:700, fontSize:"0.88rem", color:col, cursor:selected?"default":"pointer" }}>
+              {selected && opt === correctAns && "✅ "}{selected && opt === selected && opt !== correctAns && "❌ "}{opt}
+            </button>
+          );
+        })}
+      </div>
+      {selected && (
+        <div>
+          <div style={{ background:"#f8f7ff", borderRadius:"12px", padding:"10px", marginBottom:"10px", fontSize:"0.88rem", color:"#555" }}>
+            💡 {q.exp}
+          </div>
+          <button onClick={next} style={{ background:color, color:"#fff", border:"none", borderRadius:"12px", padding:"12px", fontWeight:800, width:"100%", cursor:"pointer" }}>
+            {idx + 1 >= questions.length ? "See Results 🏆" : "Next →"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// WRITING STORY STARTER (quick — no AI, just a fun prompt + self-rate)
+function WritingGameComponent({ year, color, onComplete }) {
+  const prompts_y1 = [
+    { p:"One day a dragon knocked on my door and said...", emoji:"🐉" },
+    { p:"If I could fly, I would go to...", emoji:"✈️" },
+    { p:"The funniest thing that ever happened to me was...", emoji:"😂" },
+    { p:"If I had a robot, I would make it...", emoji:"🤖" },
+    { p:"My dream superpower would be ___ because...", emoji:"🦸" },
+  ];
+  const prompts_y4 = [
+    { p:"Write the opening of a story that begins: 'Nobody believed her when she said she'd found a door in the library that led to...'", emoji:"📚" },
+    { p:"Describe a world where gravity works backwards. What would school be like?", emoji:"🌍" },
+    { p:"Write a persuasive paragraph: 'Schools should have a 4-day week because...'", emoji:"📝" },
+    { p:"You receive a mysterious letter with no return address. It says: 'Meet me at...'", emoji:"💌" },
+    { p:"Describe the moment Imam Husayn ع stood at Karbala and spoke to his companions.", emoji:"💔" },
+  ];
+  const prompts = year === 1 ? prompts_y1 : prompts_y4;
+  const [prompt] = useState(() => prompts[Math.floor(Math.random() * prompts.length)]);
+  const [text, setText] = useState("");
+  const [phase, setPhase] = useState("write"); // write | rate
+  const [rating, setRating] = useState(null);
+  const minWords = year === 1 ? 8 : 30;
+  const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+
+  return (
+    <div>
+      <div style={{ background:"#f8f7ff", borderRadius:"14px", padding:"18px", marginBottom:"14px", textAlign:"center" }}>
+        <div style={{ fontSize:"2.5rem", marginBottom:"8px" }}>{prompt.emoji}</div>
+        <p style={{ fontWeight:700, color:"#2d1b69", fontSize:"0.95rem", lineHeight:1.6 }}>{prompt.p}</p>
+      </div>
+      {phase === "write" && (
+        <>
+          <textarea value={text} onChange={e => setText(e.target.value)} placeholder="Start writing here..."
+            rows={year === 1 ? 4 : 6}
+            style={{ width:"100%", border:`2.5px solid ${color}`, borderRadius:"12px", padding:"12px", fontSize:"0.95rem", lineHeight:1.6, resize:"vertical", outline:"none", boxSizing:"border-box", marginBottom:"8px" }} />
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"10px" }}>
+            <span style={{ color:wordCount>=minWords?"#26C87A":"#aaa", fontSize:"0.85rem", fontWeight:700 }}>
+              {wordCount}/{minWords} words {wordCount>=minWords?"✅":""}
+            </span>
+          </div>
+          <button onClick={() => setPhase("rate")} disabled={wordCount < minWords} style={{ background:wordCount>=minWords?color:"#ccc", color:"#fff", border:"none", borderRadius:"12px", padding:"13px", fontWeight:800, width:"100%", cursor:wordCount>=minWords?"pointer":"default" }}>
+            Done! Rate my writing 🌟
+          </button>
+        </>
+      )}
+      {phase === "rate" && (
+        <div style={{ textAlign:"center" }}>
+          <p style={{ fontWeight:700, color:"#2d1b69", marginBottom:"14px" }}>How do you feel about your writing?</p>
+          <div style={{ display:"flex", gap:"10px", justifyContent:"center", marginBottom:"14px" }}>
+            {[{e:"😅",l:"Needs work",v:1},{e:"🙂",l:"Pretty good",v:2},{e:"😄",l:"I'm proud!",v:3}].map(r => (
+              <button key={r.v} onClick={() => { setRating(r.v); setTimeout(() => onComplete(r.v), 400); }}
+                style={{ background:rating===r.v?color:"#f8f7ff", border:`2px solid ${rating===r.v?color:"#e0dcff"}`, borderRadius:"14px", padding:"14px 12px", cursor:"pointer", display:"flex", flexDirection:"column", alignItems:"center", gap:"6px", minWidth:"80px" }}>
+                <span style={{ fontSize:"2rem" }}>{r.e}</span>
+                <span style={{ fontSize:"0.75rem", fontWeight:700, color:rating===r.v?"#fff":"#888" }}>{r.l}</span>
+              </button>
+            ))}
+          </div>
+          <p style={{ color:"#888", fontSize:"0.8rem" }}>⭐ You'll earn stars based on your self-rating!</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── GAME RESULT SCREEN ───────────────────────────────────────────────────────
+function GameResult({ score, total, color, message, onComplete }) {
+  const pct = Math.round((score / total) * 100);
+  return (
+    <div style={{ textAlign:"center" }}>
+      <div style={{ fontSize:"3.5rem", marginBottom:"8px" }}>{pct >= 80 ? "🏆" : pct >= 60 ? "🌟" : "💪"}</div>
+      <h3 style={{ color:"#2d1b69", fontWeight:900, fontSize:"1.4rem", margin:"0 0 6px" }}>{message}</h3>
+      <p style={{ color:"#888", marginBottom:"12px" }}>You scored <strong style={{ color }}>{score}/{total}</strong></p>
+      <div style={{ display:"flex", justifyContent:"center", gap:"4px", fontSize:"1.6rem", marginBottom:"16px" }}>
+        {"⭐".repeat(Math.min(score, 10))}
+      </div>
+      <div style={{ background:"#f5f4ff", borderRadius:"14px", padding:"12px", marginBottom:"16px", color, fontWeight:700, fontSize:"1rem" }}>
+        {score} ⭐ stars earned!
+      </div>
+      <button onClick={() => onComplete(score)} style={{ background:color, color:"#fff", border:"none", borderRadius:"14px", padding:"14px 28px", fontWeight:800, fontSize:"1rem", cursor:"pointer" }}>
+        Back to Games 🎮
+      </button>
+    </div>
+  );
+}
+
+// ─── GAME HUB SCREEN ──────────────────────────────────────────────────────────
+const GAMES_META = [
+  { id:"maths",    label:"Number Blitz",        emoji:"⚡", desc:"Timed arithmetic challenge",        color:"#6C63FF", type:"arcade" },
+  { id:"english",  label:"Sentence Scramble",   emoji:"🔀", desc:"Arrange words into sentences",     color:"#FF6B6B", type:"puzzle" },
+  { id:"science",  label:"Sort It!",            emoji:"🗂️",  desc:"Sort items into categories",       color:"#26C6DA", type:"puzzle" },
+  { id:"history",  label:"Timeline Challenge",  emoji:"📅", desc:"Arrange events in order",          color:"#FFA726", type:"puzzle" },
+  { id:"geography",label:"Where Is It?",        emoji:"🌍", desc:"Geography knowledge quiz",         color:"#66BB6A", type:"arcade" },
+  { id:"religion", label:"True or False",       emoji:"⚡", desc:"Lightning round Islamic knowledge",color:"#9C27B0", type:"arcade" },
+  { id:"spelling", label:"Spelling Bee",        emoji:"🐝", desc:"Spell words from memory",          color:"#E91E8C", type:"arcade" },
+  { id:"writing",  label:"Story Starter",       emoji:"✍️",  desc:"Quick creative writing prompt",   color:"#795548", type:"creative" },
+  { id:"thinking", label:"Odd One Out",         emoji:"🧠", desc:"Logic puzzles and patterns",       color:"#00897B", type:"puzzle" },
+];
+
+function GameHubScreen({ year, onPlayGame, onBack, gameStars }) {
+  const total = Object.values(gameStars[year] || {}).reduce((a,b)=>a+b,0);
+  return (
+    <div style={{ minHeight:"100vh", background:"linear-gradient(135deg,#1a1a2e 0%,#16213e 100%)", padding:"20px 16px", fontFamily:"'Segoe UI', system-ui, sans-serif" }}>
+      <style>{`@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}} @keyframes fadeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}`}</style>
+      <div style={{ maxWidth:"640px", margin:"0 auto" }}>
+        <button onClick={onBack} style={{ background:"none", border:"2px solid #6C63FF44", borderRadius:"10px", cursor:"pointer", color:"#6C63FF", fontWeight:700, marginBottom:"16px", padding:"6px 14px", fontSize:"0.9rem" }}>
+          ← Back
+        </button>
+        <div style={{ textAlign:"center", marginBottom:"24px" }}>
+          <div style={{ fontSize:"3rem", animation:"bounce 1.5s ease infinite" }}>🎮</div>
+          <h2 style={{ fontSize:"1.8rem", fontWeight:900, color:"#fff", margin:"6px 0 0" }}>Game Hub</h2>
+          <p style={{ color:"#9090cc", marginTop:"4px", fontSize:"0.9rem" }}>Year {year} · 9 Games · {total} ⭐ total earned</p>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(170px,1fr))", gap:"14px" }}>
+          {GAMES_META.map((g, i) => {
+            const earned = gameStars[year]?.[g.id] || 0;
+            const played = gameStars[year]?.[g.id] !== undefined;
+            return (
+              <button key={g.id} onClick={() => onPlayGame(g.id)}
+                className="fadein"
+                style={{
+                  background:"#16213e", border:`2px solid ${g.color}44`,
+                  borderRadius:"18px", padding:"18px 12px", cursor:"pointer",
+                  display:"flex", flexDirection:"column", alignItems:"center", gap:"8px",
+                  boxShadow:`0 4px 20px ${g.color}22`, transition:"transform 0.15s, box-shadow 0.15s",
+                  animationDelay:`${i * 0.05}s`, animationFillMode:"both",
+                }}
+                onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.05)";e.currentTarget.style.boxShadow=`0 8px 28px ${g.color}44`;e.currentTarget.style.borderColor=g.color;}}
+                onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow=`0 4px 20px ${g.color}22`;e.currentTarget.style.borderColor=g.color+"44";}}>
+                <span style={{ fontSize:"2rem" }}>{g.emoji}</span>
+                <span style={{ fontWeight:800, color:g.color, fontSize:"0.88rem", textAlign:"center", lineHeight:1.3 }}>{g.label}</span>
+                <span style={{ fontSize:"0.72rem", color:"#6060aa", textAlign:"center" }}>{g.desc}</span>
+                <span style={{ fontSize:"0.7rem", background:g.color+"22", color:g.color, borderRadius:"8px", padding:"3px 8px", fontWeight:700 }}>
+                  {g.type === "arcade" ? "⚡ Arcade" : g.type === "puzzle" ? "🧩 Puzzle" : "✍️ Creative"}
+                </span>
+                {played && <span style={{ fontSize:"0.75rem", color:"#FFD600", fontWeight:700 }}>⭐ {earned} stars</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── SINGLE GAME SCREEN ───────────────────────────────────────────────────────
+function GamePlayScreen({ year, gameId, onBack, onFinish }) {
+  const game = GAMES_META.find(g => g.id === gameId);
+  const [done, setDone] = useState(false);
+  const [finalScore, setFinalScore] = useState(0);
+
+  const handleComplete = (score) => {
+    setFinalScore(score);
+    setDone(true);
+    onFinish(gameId, score);
+  };
+
+  const renderGame = () => {
+    const props = { year, color:game.color, onComplete:handleComplete };
+    switch(gameId) {
+      case "maths":    return <MathsBlitzGame {...props} />;
+      case "english":  return <SentenceScrambleGame {...props} />;
+      case "science":  return <ScienceSortGame {...props} />;
+      case "history":  return <HistoryTimelineGame {...props} />;
+      case "geography":return <GeographyQuizGame {...props} />;
+      case "religion": return <ReligionTrueOrFalseGame {...props} />;
+      case "spelling": return <SpellingBeeGame {...props} />;
+      case "writing":  return <WritingGameComponent {...props} />;
+      case "thinking": return <ThinkingGame {...props} />;
+      default:         return <p>Game not found</p>;
+    }
+  };
+
+  return (
+    <div style={{ minHeight:"100vh", background:"linear-gradient(135deg,#1a1a2e 0%,#16213e 100%)", padding:"20px 16px", fontFamily:"'Segoe UI', system-ui, sans-serif" }}>
+      <style>{`@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}} @keyframes fadeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes pop{0%{transform:scale(0.5);opacity:0}60%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}} .fadein{animation:fadeIn 0.4s ease forwards}`}</style>
+      <div style={{ maxWidth:"560px", margin:"0 auto" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"16px" }}>
+          <button onClick={onBack} style={{ background:"none", border:"2px solid #6C63FF44", borderRadius:"10px", cursor:"pointer", color:"#6C63FF", fontWeight:700, padding:"6px 14px", fontSize:"0.9rem" }}>← Games</button>
+          <div style={{ fontWeight:800, color:game.color, fontSize:"1rem" }}>{game.emoji} {game.label}</div>
+          <div style={{ fontSize:"0.75rem", color:"#6060aa", background:"#ffffff11", borderRadius:"8px", padding:"4px 8px" }}>Year {year}</div>
+        </div>
+        <div style={{ background:"#0f1729", borderRadius:"22px", padding:"22px 18px", boxShadow:`0 4px 32px ${game.color}22` }}>
+          {done ? (
+            <GameResult score={finalScore} total={10} color={game.color}
+              message={finalScore >= 8 ? "Outstanding! 🏆" : finalScore >= 5 ? "Well done! 🌟" : "Keep going! 💪"}
+              onComplete={onBack} />
+          ) : renderGame()}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
+
 export default function App() {
-  const [screen, setScreen] = useState("home");
+  const [screen, setScreen] = useState("home");   // home | subjects | quiz | gamehub | gameplay
   const [year, setYear] = useState(null);
   const [subject, setSubject] = useState(null);
+  const [activeGame, setActiveGame] = useState(null);
   const [scores, setScores] = useState({ 1:{}, 4:{} });
+  const [gameStars, setGameStars] = useState({ 1:{}, 4:{} });
 
+  // ADDITIVE star accumulation — never replaces, always adds
   const handleFinish = (correct) => {
-    setScores(prev => ({ ...prev, [year]:{ ...prev[year], [subject]:correct } }));
+    setScores(prev => ({
+      ...prev,
+      [year]: { ...prev[year], [subject]: (prev[year]?.[subject] || 0) + correct }
+    }));
     setScreen("subjects");
   };
 
-  if (screen==="home") return <HomeScreen onSelect={y => { setYear(y); setScreen("subjects"); }} />;
-  if (screen==="subjects") return <SubjectScreen year={year} scores={scores} onSelect={s => { setSubject(s); setScreen("quiz"); }} onBack={() => setScreen("home")} />;
-  if (screen==="quiz") return <QuizScreen year={year} subjectId={subject} onBack={() => setScreen("subjects")} onFinish={handleFinish} />;
+  const handleGameFinish = (gameId, score) => {
+    setGameStars(prev => ({
+      ...prev,
+      [year]: { ...prev[year], [gameId]: (prev[year]?.[gameId] || 0) + score }
+    }));
+  };
+
+  if (screen === "home") return (
+    <HomeScreen onSelect={y => { setYear(y); setScreen("subjects"); }} />
+  );
+
+  if (screen === "subjects") return (
+    <SubjectScreen
+      year={year}
+      scores={scores}
+      gameStars={gameStars}
+      onSelect={s => { setSubject(s); setScreen("quiz"); }}
+      onGames={() => setScreen("gamehub")}
+      onBack={() => setScreen("home")}
+    />
+  );
+
+  if (screen === "quiz") return (
+    <QuizScreen
+      year={year}
+      subjectId={subject}
+      onBack={() => setScreen("subjects")}
+      onFinish={handleFinish}
+    />
+  );
+
+  if (screen === "gamehub") return (
+    <GameHubScreen
+      year={year}
+      gameStars={gameStars}
+      onPlayGame={g => { setActiveGame(g); setScreen("gameplay"); }}
+      onBack={() => setScreen("subjects")}
+    />
+  );
+
+  if (screen === "gameplay") return (
+    <GamePlayScreen
+      year={year}
+      gameId={activeGame}
+      onBack={() => setScreen("gamehub")}
+      onFinish={handleGameFinish}
+    />
+  );
 }
